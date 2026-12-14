@@ -46,3 +46,8 @@ Rules for the sheet:
 ## Hosting
 
 The site is hosted for free on GitHub Pages. Every change pushed to the `main` branch goes live in a minute or two.
+
+## Updating the look or code
+Phones keep a saved copy of the CSS and JS files for a few minutes. Whenever you change
+`style.css` or any `.js` file, bump the `?v=` number on its line in `index.html`
+(e.g. `?v=2` to `?v=3`) so everyone gets the new version together.
