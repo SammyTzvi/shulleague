@@ -73,7 +73,8 @@ function buildLeague(teamRows, scheduleRows, settingsRows) {
   const settings = {};
   settingsRows.forEach(r => { settings[r.Key] = r.Value; });
   return {
-    teams: teamRows.filter(t => t.Code).map(t => ({ code: t.Code, name: t.Name, shul: t.Shul })),
+    // Color is optional: add a "Color" column to the Teams tab (e.g. #1e88e5) to pick a team's color.
+    teams: teamRows.filter(t => t.Code).map(t => ({ code: t.Code, name: t.Name, shul: t.Shul, color: t.Color || "" })),
     games: scheduleRows.filter(r => r.GameID && r.Date).map(toGame),
     settings: settings
   };
