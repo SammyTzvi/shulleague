@@ -92,6 +92,39 @@ function form(code) {
     });
 }
 
+// ---------- Score ticker (top strip) ----------
+
+function tickerLabel(code) {
+  const t = team(code);
+  return t ? t.code : code.replace(/^Seed /, "#").replace(/^Winner /, "W-");
+}
+
+function renderTicker() {
+  // The last 6 finished (or awaiting a score) games, then the next 8 coming up.
+  const past = league.games.filter(g => g.played || g.date < today()).slice(-6);
+  const next = league.games.filter(g => !g.played && g.date >= today()).slice(0, 8);
+  const item = g => {
+    const n = daysAway(g.date);
+    const st = g.played ? "Final"
+      : n < 0 ? "Score TBA"
+      : n === 0 ? `Tonight ${g.time}`
+      : `${g.date.toLocaleDateString("en-US", { weekday: "short" })} ${g.date.getMonth() + 1}/${g.date.getDate()} · ${g.time}`;
+    const line = (code, score, won) => `
+      <div class="tk-row${won ? " won" : ""}">${badge(code, "xs")}<span>${esc(tickerLabel(code))}</span><b>${g.played ? score : ""}</b></div>`;
+    const mine = myTeam && involves(g, myTeam) ? " mine" : "";
+    return `<div class="tk${mine}"><div class="tk-st${g.played ? " final" : ""}">${esc(st)}</div>
+      ${line(g.team1, g.score1, g.played && g.score1 > g.score2)}${line(g.team2, g.score2, g.played && g.score2 > g.score1)}</div>`;
+  };
+  const el = $("#ticker"), keep = el.scrollLeft;
+  el.innerHTML = past.map(item).join("") + next.map(item).join("");
+  // First time: start with the 2 latest results on the left, the upcoming games after them.
+  if (!el.dataset.ready) {
+    const start = el.children[Math.max(0, past.length - 2)];
+    el.scrollLeft = start ? start.offsetLeft - el.offsetLeft : 0;
+    el.dataset.ready = "1";
+  } else el.scrollLeft = keep;
+}
+
 // ---------- "Next up" hero ----------
 
 function heroCard() {
@@ -249,6 +282,7 @@ function render() {
   document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("active", a.dataset.page === page));
   $(".tab-glow").style.transform = `translateX(${PAGES.indexOf(page) * 100}%)`;
   $("#team-bar").classList.toggle("hidden", page === "standings");
+  renderTicker();
   fillTeamChips();
   updateStar();
   if (page === "schedule") renderSchedule();
