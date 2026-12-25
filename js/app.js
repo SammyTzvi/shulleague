@@ -279,7 +279,7 @@ function tonightTag(g) {
 
 function renderTeam(code) {
   const games = league.games.filter(g => involves(g, code));
-  const played = games.filter(g => g.played).reverse(); // newest first
+  const played = games.filter(g => g.played); // oldest first, so it runs on into the schedule
   const upcoming = games.filter(isUpcoming);
   const next = upcoming[0];
   const place = calculateStandings(league.teams, league.games).find(r => r.code === code);
