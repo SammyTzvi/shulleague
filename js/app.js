@@ -74,9 +74,9 @@ function gameDayHeading(g) {
     + g.date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
-// A white rounded box with a heading. link is optional: {href, text}.
-function panel(title, body, link) {
-  return `<section class="panel"><h2>${title}${link ? `<a href="${link.href}">${esc(link.text)}</a>` : ""}</h2>${body}</section>`;
+// A white rounded box with a heading. link ({href, text}) and id are optional.
+function panel(title, body, link, id) {
+  return `<section class="panel"${id ? ` id="${id}"` : ""}><h2>${title}${link ? `<a href="${link.href}">${esc(link.text)}</a>` : ""}</h2>${body}</section>`;
 }
 
 function today() {
@@ -169,58 +169,102 @@ function renderHome() {
   $("#app").innerHTML = html;
 }
 
-// ---------- Scores page: pick a date, see that night's games ----------
+// ---------- Date strip: every game night of the season (Scores and Schedule) ----------
 
-function renderScores(dateText) {
-  // Every night that has been played, oldest first. A night with a missing score is listed too.
-  const past = league.games.filter(g => g.played || g.date < today());
-  const dates = [...new Set(past.map(g => g.dateText))].sort();
-  if (!dates.length) {
-    $("#app").innerHTML = '<p class="muted center">No scores yet.</p>';
-    return;
-  }
-  // Open on the latest night that has a score, unless a date was picked.
-  const latest = past.filter(g => g.played).map(g => g.dateText).sort().pop() || dates[dates.length - 1];
-  const picked = dates.includes(dateText) ? dateText : latest;
-  const games = league.games.filter(g => g.dateText === picked);
+// All game dates, oldest first, e.g. ["2026-11-22", "2026-11-24", ...].
+function gameDates() {
+  return [...new Set(league.games.map(g => g.dateText))].sort();
+}
 
-  // Arrows step to the night before or after.
-  const at = dates.indexOf(picked);
+// page is "scores" or "schedule". Arrows step to the game night before or after.
+function dateStrip(page, picked) {
+  const dates = gameDates(), at = dates.indexOf(picked);
   const arrow = (d, sign, label) => d
-    ? `<a class="arrow" href="#scores/${esc(d)}" aria-label="${label}">${sign}</a>`
+    ? `<a class="arrow" href="#${page}/${esc(d)}" aria-label="${label}">${sign}</a>`
     : `<span class="arrow" aria-hidden="true">${sign}</span>`;
+  return `
+    <div class="date-bar">
+      ${arrow(dates[at - 1], "‹", "Earlier date")}
+      <div class="dates" role="group" aria-label="Choose a date">${dates.map(d => {
+        const day = parseDate(d);
+        return `<a href="#${page}/${esc(d)}"${d === picked ? ' aria-current="true"' : ""}>
+          <span>${day.toLocaleDateString("en-US", { weekday: "short" })}</span>${day.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</a>`;
+      }).join("")}</div>
+      ${arrow(dates[at + 1], "›", "Later date")}
+    </div>`;
+}
 
-  $("#app").innerHTML = `
-    <section class="panel">
-      <h2 class="title">Scoreboard</h2>
-      <div class="date-bar">
-        ${arrow(dates[at - 1], "‹", "Earlier date")}
-        <div class="dates" role="group" aria-label="Choose a date">${dates.map(d => {
-          const day = parseDate(d);
-          return `<a href="#scores/${esc(d)}"${d === picked ? ' aria-current="true"' : ""}>
-            <span>${day.toLocaleDateString("en-US", { weekday: "short" })}</span>${day.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</a>`;
-        }).join("")}</div>
-        ${arrow(dates[at + 1], "›", "Later date")}
-      </div>
-    </section>
-    ${panel(esc(gameDayHeading(games[0])), games.map(gameCard).join(""))}`;
-
-  // Slide the date strip so the picked date is in view.
-  const strip = $(".dates"), sel = $('.dates [aria-current]');
+// Slides the strip so the picked date is in the middle.
+function centerDateStrip() {
+  const strip = $(".dates"), sel = $(".dates [aria-current]");
   strip.scrollLeft = sel.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2;
 }
 
-// ---------- Schedule page: games still to come, by date ----------
+// ---------- Scores page: pick a date, past or upcoming, to see that night's games ----------
 
-function renderSchedule() {
-  // Group by heading, so two playoff rounds on one night would still be separate.
-  const days = new Map();
-  league.games.filter(isUpcoming).forEach(g => {
-    const heading = esc(gameDayHeading(g)) + tonightTag(g);
-    days.set(heading, (days.get(heading) || "") + gameCard(g));
+function renderScores(dateText) {
+  const dates = gameDates();
+  if (!dates.length) {
+    $("#app").innerHTML = '<p class="muted center">No games yet.</p>';
+    return;
+  }
+  // Opens on tonight if there are games, otherwise on the latest night with a score.
+  const tonight = league.games.find(g => g.date.getTime() === today().getTime());
+  const latest = league.games.filter(g => g.played).map(g => g.dateText).sort().pop();
+  const picked = dates.includes(dateText) ? dateText : tonight ? tonight.dateText : latest || dates[0];
+  const games = league.games.filter(g => g.dateText === picked);
+
+  $("#app").innerHTML = `
+    <section class="panel"><h2 class="title">Scoreboard</h2>${dateStrip("scores", picked)}</section>
+    ${panel(esc(gameDayHeading(games[0])) + tonightTag(games[0]), games.map(gameCard).join(""))}`;
+  centerDateStrip();
+}
+
+// ---------- Schedule page: a table of games from the picked date on ----------
+
+function renderSchedule(dateText) {
+  const dates = gameDates();
+  if (!dates.length) {
+    $("#app").innerHTML = '<p class="muted center">No games yet.</p>';
+    return;
+  }
+  // Opens on the next game night, or the last one once the season is over.
+  const next = league.games.filter(isUpcoming).map(g => g.dateText).sort()[0];
+  const picked = dates.includes(dateText) ? dateText : next || dates[dates.length - 1];
+
+  const row = (g, i) => {
+    const side = code => teamLink(code, "tm", `${badge(code, "sm")}<span class="nm">${esc(teamName(code))}</span>`);
+    const time = g.played ? `<a href="#game/${encodeURIComponent(g.id)}">${g.score1}-${g.score2}</a>`
+      : g.date < today() ? "No score yet" : esc(g.time);
+    return `<div class="row match${i % 2 ? " shade" : ""}${myTeam && involves(g, myTeam) ? " mine" : ""}">
+      <div class="matchup">${side(g.team1)}<span class="vs">vs</span>${side(g.team2)}</div>
+      <span>${time}</span><span>${esc(g.court)}</span></div>`;
+  };
+  const days = dates.filter(d => d >= picked).map(d => {
+    const games = league.games.filter(g => g.dateText === d);
+    return `<h2 class="day-title">${esc(gameDayHeading(games[0]))}${tonightTag(games[0])}</h2>
+      <div class="row match head"><span>Matchup</span><span>${games.every(g => g.played) ? "Result" : "Time"}</span><span>Court</span></div>
+      ${games.map(row).join("")}`;
   });
-  $("#app").innerHTML = '<section class="panel"><h2 class="title">Schedule</h2></section>'
-    + ([...days].map(([heading, cards]) => panel(heading, cards)).join("") || '<p class="muted center">No upcoming games.</p>');
+  const teams = league.teams.slice().sort((a, b) => a.name.localeCompare(b.name));
+
+  $("#app").innerHTML = `
+    <section class="panel">
+      <h2 class="title">Schedule
+        <select id="team-schedules" class="pick-team" aria-label="Team schedules">
+          <option value="">Team schedules</option>
+          ${teams.map(t => `<option value="${esc(t.code)}">${esc(t.name)}</option>`).join("")}
+        </select>
+      </h2>
+      ${dateStrip("schedule", picked)}
+      ${days.join("")}
+    </section>`;
+  centerDateStrip();
+  $("#team-schedules").addEventListener("change", e => {
+    if (!e.target.value) return;
+    linkTapped = true;
+    location.hash = `#team/${encodeURIComponent(e.target.value)}/schedule`;
+  });
 }
 
 function isUpcoming(g) {
@@ -270,7 +314,7 @@ function renderTeam(code) {
     </section>
 
     ${panel("Scores", played.map(g => `<a class="row game" href="#game/${encodeURIComponent(g.id)}">${gameRow(g, result(g) + " ›")}</a>`).join("") || '<p class="muted center">No scores yet.</p>')}
-    ${panel("Schedule", upcoming.map(g => teamLink(opponent(g), "row game", gameRow(g, `${esc(g.time)}<small>${esc(g.court)}</small>`))).join("") || '<p class="muted center">No upcoming games.</p>')}
+    ${panel("Schedule", upcoming.map(g => teamLink(opponent(g), "row game", gameRow(g, `${esc(g.time)}<small>${esc(g.court)}</small>`))).join("") || '<p class="muted center">No upcoming games.</p>', null, "team-schedule")}
     ${panel("Player stats", players.length ? `<table class="players">
       <thead><tr><th scope="col">Player</th><th scope="col">GP</th><th scope="col">PTS</th><th scope="col">PPG</th><th scope="col">3PT</th><th scope="col">FT</th><th scope="col">PF</th></tr></thead>
       <tbody>${players.map(p => `<tr><th scope="row"><a href="${playerHref(p)}">${esc(p.name)}</a></th><td>${p.gp}</td><td><b>${p.pts}</b></td><td>${p.avg.toFixed(1)}</td><td>${p.threes}</td><td>${p.ft}</td><td>${p.fouls}</td></tr>`).join("")}</tbody>
@@ -434,6 +478,7 @@ function countUp() {
 // ---------- Page switching ----------
 
 // The part of the address after "#" says what to show, e.g. "scores", "scores/2026-12-20", "team/CSH", "game/G24".
+// "team/CSH/schedule" opens the team page at its schedule.
 const PAGES = ["home", "scores", "schedule", "standings", "stats"];
 const OLD_NAMES = { results: "scores", leaders: "stats" }; // links shared before the pages were renamed
 const TAB_FOR = { game: "scores", player: "stats" };       // tab that stays lit on the deeper pages
@@ -459,7 +504,7 @@ function render() {
 
   if (page === "home") renderHome();
   else if (page === "scores") renderScores(detail);
-  else if (page === "schedule") renderSchedule();
+  else if (page === "schedule") renderSchedule(detail);
   else if (page === "standings") renderStandings();
   else if (page === "stats") renderStats();
   else if (page === "team") renderTeam(detail);
@@ -482,9 +527,11 @@ document.addEventListener("click", e => {
 window.addEventListener("hashchange", () => {
   shownHash = location.hash;
   const spot = linkTapped ? 0 : scrollSpots[shownHash] || 0;
+  const teamSchedule = linkTapped && /^#team\/.*\/schedule$/.test(shownHash);
   linkTapped = false;
   render();
   window.scrollTo(0, spot);
+  if (teamSchedule && $("#team-schedule")) $("#team-schedule").scrollIntoView();
 });
 
 // ---------- Start up ----------
