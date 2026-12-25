@@ -62,6 +62,17 @@ function niceDate(d) {
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
+// "Sunday, January 3, 2027", with the round first in the playoffs.
+function gameDayHeading(g) {
+  return (g.stage === "Regular season" ? "" : g.stage + " · ")
+    + g.date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+
+// A white rounded box with a heading. link is optional: {href, text}.
+function panel(title, body, link) {
+  return `<section class="panel"><h2>${title}${link ? `<a href="${link.href}">${esc(link.text)}</a>` : ""}</h2>${body}</section>`;
+}
+
 function today() {
   const n = new Date();
   return new Date(n.getFullYear(), n.getMonth(), n.getDate());
@@ -71,11 +82,11 @@ function involves(game, code) {
   return game.team1 === code || game.team2 === code;
 }
 
-// A team's regular-season record, e.g. "2-0".
-function record(code) {
+// A team's regular-season record, e.g. "2-0". Give a date to get the record through that night.
+function record(code, through) {
   let w = 0, l = 0, t = 0;
   league.games.forEach(g => {
-    if (!g.played || g.stage !== "Regular season" || !involves(g, code)) return;
+    if (!g.played || g.stage !== "Regular season" || !involves(g, code) || (through && g.date > through)) return;
     const mine = g.team1 === code ? g.score1 : g.score2;
     const theirs = g.team1 === code ? g.score2 : g.score1;
     if (mine > theirs) w++; else if (mine < theirs) l++; else t++;
@@ -97,59 +108,57 @@ function form(code) {
 
 // ---------- One game ----------
 
-// Teams on the left (tap one for its page). On the right, time and court,
-// or for a finished game the result (tap it for the box score).
+// Each team links to its page. A finished game has a button to its box score.
 function gameCard(g) {
   const mine = myTeam && involves(g, myTeam) ? " mine" : "";
-  const line = (code, won) => teamLink(code, "team-line" + (won ? " winner" : ""),
-    `${badge(code, "sm")}<span class="nm">${esc(teamName(code))}</span>`);
-  const score = (points, won) => `<span class="score${won ? " winner" : ""}" data-count="${points}">${points}</span>`;
-  const won1 = g.played && g.score1 > g.score2, won2 = g.played && g.score2 > g.score1;
-  const info = g.played
-    ? `<a class="result" href="#game/${encodeURIComponent(g.id)}">
-        <span class="scores">${score(g.score1, won1)}${score(g.score2, won2)}</span>
-        <span class="info"><b>Final</b><span>Box score ›</span></span>
-      </a>`
-    : g.date < today() ? '<span class="info"><b>No score yet</b></span>'
-    : `<span class="info"><b>${esc(g.time)}</b><span>${esc(g.court)}</span></span>`;
+  const line = (code, points, won) => `
+    <div class="team-line${won ? " winner" : ""}">
+      ${teamLink(code, "who", `${badge(code)}<span><span class="nm">${esc(teamName(code))}</span>${
+        team(code) ? `<small>(${record(code, g.played ? g.date : null)})</small>` : ""}</span>`)}
+      ${g.played ? `<span class="score" data-count="${points}">${points}</span>` : ""}
+    </div>`;
+  const status = g.played ? "<b>Final</b>"
+    : g.date < today() ? "<b>No score yet</b>"
+    : `<b>${esc(g.time)}</b> - ${esc(g.court)}`;
   return `
     <div class="card${g.played ? " played" : ""}${mine}">
-      <div class="teams">${line(g.team1, won1)}${line(g.team2, won2)}</div>
-      ${info}
+      <div class="status">${status}</div>
+      <div class="teams">${line(g.team1, g.score1, g.score1 > g.score2)}${line(g.team2, g.score2, g.score2 > g.score1)}</div>
+      ${g.played ? `<a class="pill" href="#game/${encodeURIComponent(g.id)}">Box score</a>` : ""}
     </div>`;
 }
 
 // ---------- Home page: latest scores, next games, top of the standings, all teams ----------
 
 function renderHome() {
-  const heading = (title, href, more) => `<h2 class="with-more">${title}<a href="${href}">${more} ›</a></h2>`;
   let html = "";
 
   const played = league.games.filter(g => g.played);
   if (played.length) {
     const latest = played.map(g => g.dateText).sort().pop();
-    html += heading(`Latest scores <small>${esc(niceDate(parseDate(latest)))}</small>`, "#scores", "All scores")
-      + played.filter(g => g.dateText === latest).map(gameCard).join("");
+    html += panel(`Latest scores <small>${esc(niceDate(parseDate(latest)))}</small>`,
+      played.filter(g => g.dateText === latest).map(gameCard).join(""), { href: "#scores", text: "All scores" });
   }
 
   const next = league.games.find(isUpcoming);
   if (next) {
-    html += heading(`Next games <small>${esc(gameDayHeading(next))}</small>${tonightTag(next)}`, "#schedule", "Full schedule")
-      + league.games.filter(g => isUpcoming(g) && g.dateText === next.dateText).map(gameCard).join("");
+    html += panel(`Next games ${tonightTag(next) || `<small>${esc(niceDate(next.date))}</small>`}`,
+      league.games.filter(g => isUpcoming(g) && g.dateText === next.dateText).map(gameCard).join(""),
+      { href: "#schedule", text: "Full schedule" });
   }
 
-  html += heading("Standings", "#standings", `All ${league.teams.length} teams`)
-    + `<div class="board">${calculateStandings(league.teams, league.games).slice(0, 4).map(r => teamLink(r.code,
-      "row pick" + (r.code === myTeam ? " mine" : ""), `
+  const top = calculateStandings(league.teams, league.games).slice(0, 4);
+  html += panel("Standings", top.map(r => teamLink(r.code, "row pick" + (r.code === myTeam ? " mine" : ""), `
       <span class="rk">${r.seed}</span>
       <span class="tm">${badge(r.code, "sm")}<span class="nm">${esc(r.name)}</span></span>
-      <span class="wl">${record(r.code)}</span>`)).join("")}</div>`;
+      <span class="wl">${record(r.code)}</span>`)).join(""),
+    { href: "#standings", text: "Full standings" });
 
   // My team first, then the rest by name.
   const teams = league.teams.slice().sort((a, b) =>
     (b.code === myTeam) - (a.code === myTeam) || a.name.localeCompare(b.name));
-  html += `<h2>Teams</h2><div class="team-grid">${teams.map(t => teamLink(t.code, t.code === myTeam ? "mine" : "",
-    `${badge(t.code)}<span>${esc(t.name)}${t.code === myTeam ? ' <span class="fav">★</span>' : ""}</span>`)).join("")}</div>`;
+  html += panel("Teams", `<div class="team-grid">${teams.map(t => teamLink(t.code, t.code === myTeam ? "mine" : "",
+    `${badge(t.code)}<span>${esc(t.name)}${t.code === myTeam ? ' <span class="fav">★</span>' : ""}</span>`)).join("")}</div>`);
 
   $("#app").innerHTML = html;
 }
@@ -169,36 +178,43 @@ function renderScores(dateText) {
   const picked = dates.includes(dateText) ? dateText : latest;
   const games = league.games.filter(g => g.dateText === picked);
 
+  // Arrows step to the night before or after.
+  const at = dates.indexOf(picked);
+  const arrow = (d, sign, label) => d
+    ? `<a class="arrow" href="#scores/${esc(d)}" aria-label="${label}">${sign}</a>`
+    : `<span class="arrow" aria-hidden="true">${sign}</span>`;
+
   $("#app").innerHTML = `
-    <div class="dates" role="group" aria-label="Choose a date">${dates.map(d => {
-      const day = parseDate(d);
-      return `<a href="#scores/${esc(d)}"${d === picked ? ' aria-current="true"' : ""}>
-        <span>${day.toLocaleDateString("en-US", { weekday: "short" })}</span>${day.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</a>`;
-    }).join("")}</div>
-    <h2>${esc(gameDayHeading(games[0]))}</h2>
-    ${games.map(gameCard).join("")}`;
+    <section class="panel">
+      <h2 class="title">Scoreboard</h2>
+      <div class="date-bar">
+        ${arrow(dates[at - 1], "‹", "Earlier date")}
+        <div class="dates" role="group" aria-label="Choose a date">${dates.map(d => {
+          const day = parseDate(d);
+          return `<a href="#scores/${esc(d)}"${d === picked ? ' aria-current="true"' : ""}>
+            <span>${day.toLocaleDateString("en-US", { weekday: "short" })}</span>${day.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</a>`;
+        }).join("")}</div>
+        ${arrow(dates[at + 1], "›", "Later date")}
+      </div>
+    </section>
+    ${panel(esc(gameDayHeading(games[0])), games.map(gameCard).join(""))}`;
 
   // Slide the date strip so the picked date is in view.
   const strip = $(".dates"), sel = $('.dates [aria-current]');
-  strip.scrollLeft = sel.offsetLeft - strip.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2;
-}
-
-// "Sun, Jan 3", or "First round · Sun, Mar 7" in the playoffs.
-function gameDayHeading(g) {
-  return (g.stage === "Regular season" ? "" : g.stage + " · ") + niceDate(g.date);
+  strip.scrollLeft = sel.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2;
 }
 
 // ---------- Schedule page: games still to come, by date ----------
 
 function renderSchedule() {
-  const games = league.games.filter(isUpcoming);
-  let html = "", lastHeading = "";
-  games.forEach(g => {
-    const heading = gameDayHeading(g);
-    if (heading !== lastHeading) { html += `<h2>${esc(heading)}${tonightTag(g)}</h2>`; lastHeading = heading; }
-    html += gameCard(g);
+  // Group by heading, so two playoff rounds on one night would still be separate.
+  const days = new Map();
+  league.games.filter(isUpcoming).forEach(g => {
+    const heading = esc(gameDayHeading(g)) + tonightTag(g);
+    days.set(heading, (days.get(heading) || "") + gameCard(g));
   });
-  $("#app").innerHTML = html || '<p class="muted center">No upcoming games.</p>';
+  $("#app").innerHTML = '<section class="panel"><h2 class="title">Schedule</h2></section>'
+    + ([...days].map(([heading, cards]) => panel(heading, cards)).join("") || '<p class="muted center">No upcoming games.</p>');
 }
 
 function isUpcoming(g) {
@@ -236,7 +252,7 @@ function renderTeam(code) {
     .sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
 
   $("#app").innerHTML = `
-    <section class="page-top">
+    <section class="panel page-top">
       <a class="back" href="#home">‹ Home</a>
       <div class="who">${badge(code, "lg")}<div>
         <h2>${esc(teamName(code))}</h2>
@@ -244,22 +260,17 @@ function renderTeam(code) {
       </div></div>
       ${place.gp ? `<p class="nums"><span><b>${perGame(place.pf)}</b> points per game</span><span><b>${perGame(place.pa)}</b> allowed per game</span></p>` : ""}
       ${next ? `<p class="next"><b>Next game</b> ${esc(niceDate(next.date))}, ${esc(next.time)} vs ${esc(teamName(opponent(next)))}</p>` : ""}
-      <button id="my-team-btn" type="button" class="star" aria-pressed="${isMine}">${isMine ? "★ My team" : "☆ Make this my team"}</button>
+      <button id="my-team-btn" type="button" class="pill" aria-pressed="${isMine}">${isMine ? "★ My team" : "☆ Make this my team"}</button>
     </section>
 
-    <h2>Scores</h2>
-    <div class="board">${played.map(g => `<a class="row game" href="#game/${encodeURIComponent(g.id)}">${gameRow(g, result(g) + " ›")}</a>`).join("") || '<p class="muted center">No scores yet.</p>'}</div>
-
-    <h2>Schedule</h2>
-    <div class="board">${upcoming.map(g => teamLink(opponent(g), "row game", gameRow(g, `${esc(g.time)}<small>${esc(g.court)}</small>`))).join("") || '<p class="muted center">No upcoming games.</p>'}</div>
-
-    <h2>Player stats</h2>
-    ${players.length ? `<table class="players">
+    ${panel("Scores", played.map(g => `<a class="row game" href="#game/${encodeURIComponent(g.id)}">${gameRow(g, result(g) + " ›")}</a>`).join("") || '<p class="muted center">No scores yet.</p>')}
+    ${panel("Schedule", upcoming.map(g => teamLink(opponent(g), "row game", gameRow(g, `${esc(g.time)}<small>${esc(g.court)}</small>`))).join("") || '<p class="muted center">No upcoming games.</p>')}
+    ${panel("Player stats", players.length ? `<table class="players">
       <thead><tr><th scope="col">Player</th><th scope="col">GP</th><th scope="col">PTS</th><th scope="col">PPG</th><th scope="col">3PT</th><th scope="col">FT</th><th scope="col">PF</th></tr></thead>
       <tbody>${players.map(p => `<tr><th scope="row"><a href="${playerHref(p)}">${esc(p.name)}</a></th><td>${p.gp}</td><td><b>${p.pts}</b></td><td>${p.avg.toFixed(1)}</td><td>${p.threes}</td><td>${p.ft}</td><td>${p.fouls}</td></tr>`).join("")}</tbody>
-    </table>
+    </table>` : '<p class="muted center">No player stats yet.</p>')}
     <p class="legend">GP = games played, PTS = total points, PPG = points per game, 3PT = 3-pointers made,
-      FT = free throws made, PF = fouls. ${STATS_NOTE}</p>` : '<div class="board"><p class="muted center">No player stats yet.</p></div>'}`;
+      FT = free throws made, PF = fouls. ${STATS_NOTE}</p>`;
 
   $("#my-team-btn").addEventListener("click", () => {
     myTeam = isMine ? "" : code;  // tap again to clear
@@ -278,16 +289,16 @@ function renderGame(g) {
     const lines = all.filter(p => p.team === code)
       .flatMap(p => p.log.filter(x => x.date === g.dateText).map(x => ({ p, x })))
       .sort((a, b) => b.x.pts - a.x.pts || a.p.name.localeCompare(b.p.name));
-    return `<h2>${esc(teamName(code))}</h2>` + (lines.length ? `<table class="players">
+    return panel(esc(teamName(code)), lines.length ? `<table class="players">
       <thead><tr><th scope="col">Player</th><th scope="col">PTS</th><th scope="col">3PT</th><th scope="col">FT</th><th scope="col">PF</th></tr></thead>
       <tbody>${lines.map(({ p, x }) => `<tr><th scope="row"><a href="${playerHref(p)}">${esc(p.name)}</a></th><td><b>${x.pts}</b></td><td>${x.threes}</td><td>${x.ft}</td><td>${x.fouls}</td></tr>`).join("")}</tbody>
-    </table>` : '<div class="board"><p class="muted center">No player stats for this game yet.</p></div>');
+    </table>` : '<p class="muted center">No player stats for this game yet.</p>');
   };
   const side = (code, score, other) => teamLink(code, "side" + (score > other ? " won" : ""),
     `${badge(code, "lg")}<span>${esc(teamName(code))}</span><b>${score}</b>`);
 
   $("#app").innerHTML = `
-    <section class="page-top">
+    <section class="panel page-top">
       <a class="back" href="#scores/${esc(g.dateText)}">‹ ${esc(niceDate(g.date))} scores</a>
       <div class="final">${side(g.team1, g.score1, g.score2)}<span class="mid">Final</span>${side(g.team2, g.score2, g.score1)}</div>
       <p class="center-line">${esc(gameDayHeading(g))}, ${esc(g.time)}, ${esc(g.court)}</p>
@@ -309,17 +320,15 @@ function renderPlayer(p) {
       <td><b>${x.pts}</b></td><td>${x.threes}</td><td>${x.ft}</td><td>${x.fouls}</td></tr>`;
   });
   $("#app").innerHTML = `
-    <section class="page-top">
+    <section class="panel page-top">
       <a class="back" href="#team/${encodeURIComponent(p.team)}">‹ ${esc(teamName(p.team))}</a>
       <div class="who">${badge(p.team, "lg")}<div><h2>${esc(p.name)}</h2><p>${esc(teamName(p.team))}</p></div></div>
     </section>
-    <h2>Season totals</h2>
-    <div class="tiles">${tile(p.pts, "Points")}${tile(p.avg.toFixed(1), "Per game")}${tile(p.gp, "Games")}${tile(p.threes, "3-pointers")}${tile(p.ft, "Free throws")}${tile(p.fouls, "Fouls")}</div>
-    <h2>Game by game</h2>
-    <table class="players">
+    ${panel("Season totals", `<div class="tiles">${tile(p.pts, "Points")}${tile(p.avg.toFixed(1), "Per game")}${tile(p.gp, "Games")}${tile(p.threes, "3-pointers")}${tile(p.ft, "Free throws")}${tile(p.fouls, "Fouls")}</div>`)}
+    ${panel("Game by game", `<table class="players">
       <thead><tr><th scope="col">Opponent</th><th scope="col">PTS</th><th scope="col">3PT</th><th scope="col">FT</th><th scope="col">PF</th></tr></thead>
       <tbody>${rows.join("")}</tbody>
-    </table>
+    </table>`)}
     <p class="legend">PTS = points, 3PT = 3-pointers made, FT = free throws made, PF = fouls. ${STATS_NOTE}</p>`;
 }
 
@@ -332,23 +341,22 @@ function renderStandings() {
     note.includes("points against") ? '<span class="tag">PA</span>' :
     note.includes("Still tied") ? '<span class="tag">TIED</span>' : "";
 
-  let html = `<h2>Standings</h2>
-    <div class="board">
+  let html = `<section class="panel"><h2 class="title">Standings</h2>
       <div class="row head"><span>#</span><span>Team</span><span style="text-align:center">W-L</span><span style="text-align:right">Pct</span><span style="text-align:right">+/-</span></div>`;
   rows.forEach((r, i) => {
     const diff = r.pf - r.pa;
-    if (i === 4) html += `<div class="cutline">▲ Top 4 get a first-round bye</div>`;
+    if (i === 4) html += `<div class="cutline">Top 4 get a first-round bye</div>`;
     html += teamLink(r.code, "row" + (r.code === myTeam ? " mine" : ""), `
       <span class="rk">${r.seed}</span>
       <span class="tm">${badge(r.code, "sm")}<div>
-        <div class="nm">${esc(r.name)}${tag(r.note)}</div>
-        <div class="form">${form(r.code).map(x => `<i class="${x}" title="${x}"></i>`).join("")}</div>
+        <div class="nm">${esc(r.name)}</div>
+        <div class="form">${form(r.code).map(x => `<i class="${x}" title="${x}"></i>`).join("")}${tag(r.note)}</div>
       </div></span>
       <span class="wl">${r.t ? `${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}`}</span>
       <span class="pct">${r.gp ? r.pct.toFixed(3).replace(/^0/, "") : "–"}</span>
       <span class="diff ${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${r.gp ? (diff > 0 ? "+" : "") + diff : "–"}</span>`);
   });
-  html += `</div>
+  html += `</section>
     <p class="legend">Tap a team for its page. Ranked by winning percentage (ties count as half a win). Dots show each team's last 5 games
     (green = win, red = loss). +/- is points scored minus points allowed.
     When teams are level: H2H = decided by games between the tied teams, PA = decided by fewest points against,
@@ -375,21 +383,21 @@ function renderStats() {
   const ranked = rankPlayers(calculatePlayers(league.stats), stat.id, stat.id === "avg" ? MIN_GAMES_AVG : 1);
   const list = showAllLeaders ? ranked : ranked.slice(0, LEADERS_SHOWN);
 
-  let html = `<div class="stat-picker" role="group" aria-label="Choose a stat">${LEADER_STATS.map(s =>
+  let html = `<section class="panel"><h2 class="title">League leaders</h2><div class="stat-picker" role="group" aria-label="Choose a stat">${LEADER_STATS.map(s =>
     `<button type="button" data-stat="${s.id}" aria-pressed="${s.id === stat.id}">${s.label}</button>`).join("")}</div>`;
   if (!list.length) {
-    html += '<p class="muted center">No player stats yet.</p>';
+    html += '<p class="muted center">No player stats yet.</p></section>';
   } else {
-    html += `<div class="board">
+    html += `
       <div class="row lead head"><span>#</span><span>Player</span><span class="gp">GP</span><span class="val">${stat.id === "avg" ? "PPG" : "Total"}</span></div>
       ${list.map(p => `<a class="row lead${p.team === myTeam ? " mine" : ""}" href="${playerHref(p)}">
         <span class="rk">${p.rank}</span>
         <span class="tm">${badge(p.team, "sm")}<div><div class="nm">${esc(p.name)}</div><div class="sub">${esc(teamName(p.team))}</div></div></span>
         <span class="gp">${p.gp}</span>
         <span class="val">${p.value}</span></a>`).join("")}
-    </div>`;
+    </section>`;
     if (ranked.length > LEADERS_SHOWN) {
-      html += `<button id="all-leaders-btn" type="button" class="link-btn">${showAllLeaders ? `Show top ${LEADERS_SHOWN}` : `Show all ${ranked.length} players`}</button>`;
+      html += `<button id="all-leaders-btn" type="button" class="pill wide">${showAllLeaders ? `Show top ${LEADERS_SHOWN}` : `Show all ${ranked.length} players`}</button>`;
     }
     html += `<p class="legend">Tap a player for each game. ${stat.id === "avg" ? `Players with at least ${MIN_GAMES_AVG} games. ` : ""}GP = games played. ${STATS_NOTE}</p>`;
   }
