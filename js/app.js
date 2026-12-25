@@ -51,8 +51,14 @@ function playerHref(p) {
   return "#player/" + encodeURIComponent(p.key);
 }
 
-// The round "logo" with the team code. Playoff placeholders get a dashed outline.
+// The team's logo from config.js. Without one, a colored circle with the team code.
+// Playoff placeholders get a dashed outline.
 function badge(code, size) {
+  const logo = window.SHULLEAGUE_CONFIG.logos[code];
+  if (logo) {
+    const number = code.match(/\d+$/); // ST2 -> 2
+    return `<span class="logo ${size || ""}"><img src="${logo}" alt="">${number ? `<i>${number[0]}</i>` : ""}</span>`;
+  }
   const t = team(code);
   const label = t ? t.code : code.replace(/^Seed /, "#").replace(/^Winner /, "W");
   return `<span class="badge ${size || ""}${t ? "" : " tbd"}" style="--c:${teamColor(code)}">${esc(label)}</span>`;
