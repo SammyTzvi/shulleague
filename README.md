@@ -50,7 +50,8 @@ Each page has its own link to share, e.g. `#scores/2026-12-20` or `#team/CSH` at
 | --- | --- |
 | `index.html` | The page itself: header and main menu |
 | `style.css` | Colors and layout (phone first) |
-| `config.js` | The published CSV links for each sheet tab |
+| `config.js` | The published CSV links for each sheet tab, and the list of team logos |
+| `logos/` | One logo per shul. `config.js` says which team uses which file |
 | `js/data.js` | Downloads the tabs and turns CSV text into lists |
 | `js/standings.js` | Calculates the standings and applies the tie-breakers |
 | `js/leaders.js` | Adds up the Stats tab into season totals per player |
