@@ -125,6 +125,28 @@ h2 a { margin-left: auto; color: var(--blue); font-size: 0.84rem; font-weight: 5
 .arrow { flex: none; width: 40px; padding-bottom: 4px; text-align: center; font-size: 2rem; line-height: 1.1; color: var(--blue); text-decoration: none; }
 span.arrow { color: var(--line); }
 
+/* ---------- Schedule table ---------- */
+.pick-team { margin-left: auto; align-self: center; min-width: 0; max-width: 170px; padding: 9px 30px 9px 13px; border: 1px solid var(--dots); border-radius: 99px; appearance: none; -webkit-appearance: none; background: #fafafa url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%231d62c9' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center / 11px; color: var(--text); font: inherit; font-size: 0.84rem; font-weight: 500; letter-spacing: 0; cursor: pointer; }
+.day-title { padding-top: 20px; border-bottom: 1px solid var(--line); }
+.row.match { grid-template-columns: 1fr 66px 62px; }
+.row.match.head { padding-top: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); text-transform: uppercase; letter-spacing: 0.02em; }
+.row.match + .row.match { border-top: 0; }
+.row.match.shade { background: #fafafa; }
+.row.match.mine { background: var(--mine); }
+.row.match .tm { padding: 4px 0; color: inherit; text-decoration: none; }
+.row.match .nm { font-weight: 500; }
+.row.match > span a { color: var(--blue); font-weight: 600; text-decoration: none; }
+.vs { display: none; color: var(--muted); }
+#team-schedule { scroll-margin-top: 8px; }
+
+/* With room, the two teams sit side by side. */
+@media (min-width: 700px) {
+  .row.match { grid-template-columns: 1fr 90px 80px; }
+  .row.match .matchup { display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center; gap: 8px; }
+  .vs { display: block; }
+  #team-schedule { scroll-margin-top: 64px; }
+}
+
 /* ---------- Team, game and player pages ---------- */
 .page-top { padding: 12px 14px 16px; }
 .page-top .back { display: inline-block; padding: 4px 0 12px; color: var(--blue); font-size: 0.86rem; text-decoration: none; }

@@ -34,8 +34,8 @@ Rules for the sheet:
 | Page | What it shows |
 | --- | --- |
 | Home (tap the league name) | Latest scores, next games, top 4 in the standings, every team |
-| Scores | Pick a date to see that night's games. Opens on the latest scores |
-| Schedule | Games still to come, by date |
+| Scores | Pick any date of the season to see that night's games. Opens on tonight's games, or the latest scores |
+| Schedule | A table of games from the picked date on. Opens on the next game night. The menu jumps to one team's schedule |
 | Standings | The table, worked out from the scores |
 | Stats | League leaders in points, 3-pointers, free throws and fouls |
 | Team page (tap a team's name) | Its scores, schedule and player stats |
