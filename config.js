@@ -10,8 +10,10 @@ window.SHULLEAGUE_CONFIG = {
     schedule: "https://docs.google.com/spreadsheets/d/e/2PACX-1vR1G7qaxR8HGAAZ12z72g0irz5M10X_3Sy1UMrgEIW-zuAlKL2tFK3gU7jN6vGH4FU-J9FjgTNZIQiV/pub?gid=1277959058&single=true&output=csv",
     settings: "https://docs.google.com/spreadsheets/d/e/2PACX-1vR1G7qaxR8HGAAZ12z72g0irz5M10X_3Sy1UMrgEIW-zuAlKL2tFK3gU7jN6vGH4FU-J9FjgTNZIQiV/pub?gid=499093&single=true&output=csv",
 
-    // Not used yet. The next session will use these for team pages and player stats.
-    rosters:  "https://docs.google.com/spreadsheets/d/e/2PACX-1vR1G7qaxR8HGAAZ12z72g0irz5M10X_3Sy1UMrgEIW-zuAlKL2tFK3gU7jN6vGH4FU-J9FjgTNZIQiV/pub?gid=2113114618&single=true&output=csv",
-    stats:    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR1G7qaxR8HGAAZ12z72g0irz5M10X_3Sy1UMrgEIW-zuAlKL2tFK3gU7jN6vGH4FU-J9FjgTNZIQiV/pub?gid=1187080453&single=true&output=csv"
+    // Player stats, one row per player per game (Leaders page).
+    stats:    "https://docs.google.com/spreadsheets/d/e/2PACX-1vR1G7qaxR8HGAAZ12z72g0irz5M10X_3Sy1UMrgEIW-zuAlKL2tFK3gU7jN6vGH4FU-J9FjgTNZIQiV/pub?gid=1187080453&single=true&output=csv",
+
+    // Not used yet. For team pages later.
+    rosters:  "https://docs.google.com/spreadsheets/d/e/2PACX-1vR1G7qaxR8HGAAZ12z72g0irz5M10X_3Sy1UMrgEIW-zuAlKL2tFK3gU7jN6vGH4FU-J9FjgTNZIQiV/pub?gid=2113114618&single=true&output=csv"
   }
 };

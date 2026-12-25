@@ -55,28 +55,30 @@ function toGame(row) {
   };
 }
 
-// Downloads every tab the app needs, as plain rows: {teams, schedule, settings}.
+// Downloads every tab the app needs, as plain rows: {teams, schedule, settings, stats}.
 async function loadSheetRows(config) {
   const get = async url => {
     const res = await fetch(url);
     if (!res.ok) throw new Error("Couldn't load the sheet (" + res.status + ")");
     return parseCSV(await res.text());
   };
-  const [teams, schedule, settings] = await Promise.all([
-    get(config.sheets.teams), get(config.sheets.schedule), get(config.sheets.settings)
+  const [teams, schedule, settings, stats] = await Promise.all([
+    get(config.sheets.teams), get(config.sheets.schedule), get(config.sheets.settings),
+    get(config.sheets.stats).catch(() => null)   // scores and standings still work if player stats can't load
   ]);
-  return { teams, schedule, settings };
+  return { teams, schedule, settings, stats };
 }
 
-// Turns the rows into the league: {teams, games, settings}.
-function buildLeague(teamRows, scheduleRows, settingsRows) {
+// Turns the rows into the league: {teams, games, settings, stats}.
+function buildLeague(teamRows, scheduleRows, settingsRows, statRows) {
   const settings = {};
   settingsRows.forEach(r => { settings[r.Key] = r.Value; });
   return {
     // Color is optional: add a "Color" column to the Teams tab (e.g. #1e88e5) to pick a team's color.
     teams: teamRows.filter(t => t.Code).map(t => ({ code: t.Code, name: t.Name, shul: t.Shul, color: t.Color || "" })),
     games: scheduleRows.filter(r => r.GameID && r.Date).map(toGame),
-    settings: settings
+    settings: settings,
+    stats: statRows || []
   };
 }
 
