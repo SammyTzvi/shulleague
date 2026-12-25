@@ -1,12 +1,14 @@
-// app.js: draws the Schedule, Results and Standings pages.
+// app.js: draws the Schedule, Results, Standings and Leaders pages.
 
 const CACHE_KEY = "shulleague-data";    // last downloaded sheet, so the app opens instantly
 const MY_TEAM_KEY = "shulleague-my-team"; // "my team", saved on this phone only
 
-let league = null;                                   // {teams, games, settings}
+let league = null;                                   // {teams, games, settings, stats}
 let myTeam = localStorage.getItem(MY_TEAM_KEY) || "";
 let filter = myTeam;                                 // team being shown ("" = all)
 let showEarlier = false;                             // schedule starts at this week unless asked
+let leaderStat = "pts";                              // which list the Leaders page shows
+let showAllLeaders = false;                          // Leaders shows the top 20 unless asked
 let lastPage = "";                                   // used to play the entrance animation only when the page changes
 
 // Colors handed out to teams in the order they appear on the Teams tab.
@@ -248,6 +250,54 @@ function renderStandings() {
   $("#app").innerHTML = html;
 }
 
+// ---------- Leaders page (player stats) ----------
+
+const LEADER_STATS = [
+  { id: "pts", label: "Points" },
+  { id: "avg", label: "Per game" },
+  { id: "threes", label: "3-pointers" },
+  { id: "ft", label: "Free throws" },
+  { id: "fouls", label: "Fouls" }
+];
+const LEADERS_SHOWN = 20;
+const MIN_GAMES_AVG = 2; // so one big night doesn't top the per-game list
+
+function renderLeaders() {
+  const stat = LEADER_STATS.find(s => s.id === leaderStat);
+  const ranked = rankPlayers(calculatePlayers(league.stats), stat.id, stat.id === "avg" ? MIN_GAMES_AVG : 1)
+    .filter(p => !filter || p.team === filter);
+  const list = showAllLeaders ? ranked : ranked.slice(0, LEADERS_SHOWN);
+
+  let html = `<div class="stat-picker" role="group" aria-label="Choose a stat">${LEADER_STATS.map(s =>
+    `<button type="button" data-stat="${s.id}" aria-pressed="${s.id === stat.id}">${s.label}</button>`).join("")}</div>`;
+  if (!list.length) {
+    html += '<p class="muted center">No player stats yet.</p>';
+  } else {
+    html += `<div class="board rise">
+      <div class="row lead head"><span>#</span><span>Player</span><span class="gp">GP</span><span class="val">${stat.id === "avg" ? "PPG" : "Total"}</span></div>
+      ${list.map((p, i) => `
+      <div class="row lead rise${p.team === myTeam ? " mine" : ""}" style="--i:${i}">
+        <span class="rk">${p.rank}</span>
+        <span class="tm">${badge(p.team, "sm")}<div><div class="nm">${esc(p.name)}</div><div class="sub">${esc(teamName(p.team))}</div></div></span>
+        <span class="gp">${p.gp}</span>
+        <span class="val">${p.value}</span>
+      </div>`).join("")}
+    </div>`;
+    if (ranked.length > LEADERS_SHOWN) {
+      html += `<button id="all-leaders-btn" type="button" class="link-btn">${showAllLeaders ? `Show top ${LEADERS_SHOWN}` : `Show all ${ranked.length} players`}</button>`;
+    }
+    html += `<p class="legend">${filter ? "# is the player's rank in the whole league. " : ""}${stat.id === "avg" ? `Players with at least ${MIN_GAMES_AVG} games. ` : ""}GP = games played.
+      Stats are read from the handwritten scorebook, so a few players may be off by a basket.
+      Names joined by a slash share a number or a line in the book.</p>`;
+  }
+  $("#app").innerHTML = html;
+
+  document.querySelectorAll(".stat-picker button").forEach(b =>
+    b.addEventListener("click", () => { leaderStat = b.dataset.stat; showAllLeaders = false; render(); }));
+  const all = $("#all-leaders-btn");
+  if (all) all.addEventListener("click", () => { showAllLeaders = !showAllLeaders; render(); });
+}
+
 // ---------- Scores count up when the page opens ----------
 
 function countUp() {
@@ -266,7 +316,7 @@ function countUp() {
 
 // ---------- Page switching and the team chips ----------
 
-const PAGES = ["schedule", "results", "standings"];
+const PAGES = ["schedule", "results", "standings", "leaders"];
 
 function currentPage() {
   const p = location.hash.slice(1);
@@ -287,6 +337,7 @@ function render() {
   updateStar();
   if (page === "schedule") renderSchedule();
   else if (page === "results") renderResults();
+  else if (page === "leaders") renderLeaders();
   else renderStandings();
   if (page === "results" && pageChanged) countUp();
 }
@@ -331,7 +382,7 @@ window.addEventListener("hashchange", () => { window.scrollTo(0, 0); render(); }
 // ---------- Start up ----------
 
 function useRows(rows) {
-  league = buildLeague(rows.teams, rows.schedule, rows.settings);
+  league = buildLeague(rows.teams, rows.schedule, rows.settings, rows.stats);
   if (filter && !league.teams.some(t => t.code === filter)) filter = "";
   $("#league-name").textContent = league.settings.LeagueName || "ShulLeague";
   $("#season").textContent = league.settings.Season ? "Season " + league.settings.Season : "";
@@ -346,6 +397,8 @@ async function start() {
   // 2. Then download the latest from the Google Sheet.
   try {
     const rows = await loadSheetRows(window.SHULLEAGUE_CONFIG);
+    // If only the player stats failed to load, keep the last saved ones.
+    if (!rows.stats) { try { rows.stats = JSON.parse(cached).stats || null; } catch (e) { /* nothing saved yet */ } }
     const fresh = JSON.stringify(rows);
     localStorage.setItem(CACHE_KEY, fresh);
     if (fresh !== cached) { lastPage = ""; useRows(rows); } // only redraw (and re-animate) if something changed

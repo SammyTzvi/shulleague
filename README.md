@@ -1,7 +1,7 @@
 # ShulLeague
 
 A free, phone-friendly web app for the Kiddush Cup synagogue basketball league.
-It shows the schedule, results and standings, read straight from the league's Google Sheet.
+It shows the schedule, results, standings and player leaders, read straight from the league's Google Sheet.
 
 ## How to update the app's data
 
@@ -11,6 +11,11 @@ You never touch the code to update scores. Edit the Google Sheet:
 2. On the **Schedule** tab, type the two scores into `Team1Score` and `Team2Score` for the game.
 3. That's it. Google refreshes the published copy within about 5 minutes, and the app shows the new
    result, updated standings included, the next time someone opens it.
+
+Player stats go on the **Stats** tab, one row per player per game: game ID, date, team code, jersey, last name,
+fouls, 3-pointers made, total points, 2-pointers made and free throws made. Fill in `FirstName` only when two
+players in the league share a last name. Spell a name the same way every time, or the app counts it as two players.
+`Q1` to `OT` can stay empty, because the scorebook doesn't record quarters reliably.
 
 Other edits work the same way: change a time or court on the Schedule tab, a team name on the Teams tab,
 or the league name or season on the Settings tab.
@@ -33,7 +38,8 @@ Rules for the sheet:
 | `config.js` | The published CSV links for each sheet tab |
 | `js/data.js` | Downloads the tabs and turns CSV text into lists |
 | `js/standings.js` | Calculates the standings and applies the tie-breakers |
-| `js/app.js` | Draws the Schedule, Results and Standings pages |
+| `js/leaders.js` | Adds up the Stats tab into season totals per player |
+| `js/app.js` | Draws the Schedule, Results, Standings and Leaders pages |
 
 ## Standings rules
 
