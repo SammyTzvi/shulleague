@@ -108,11 +108,19 @@ h2 a { margin-left: auto; color: var(--blue); font-size: 0.84rem; font-weight: 5
 .card.played .nm { color: var(--muted); }
 .card.played .winner .nm, .winner .score { color: var(--text); }
 
-/* ---------- Teams on the home page ---------- */
-.team-grid { display: grid; grid-template-columns: 1fr 1fr; }
-.team-grid a { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 12px; color: inherit; font-size: 0.88rem; font-weight: 500; line-height: 1.25; text-decoration: none; }
-.team-grid a:nth-child(n+3) { border-top: 1px dotted var(--dots); }
-.team-grid .mine { background: var(--mine); }
+/* ---------- Home and Teams ---------- */
+.follow { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.follow h2 { padding: 0; border: 0; }
+.follow p { margin: 4px 0 0; font-size: 0.84rem; line-height: 1.35; color: var(--muted); }
+.follow .pick-team { flex: none; border-color: var(--blue); color: var(--blue); font-weight: 600; }
+.my-head { display: flex; align-items: center; margin-bottom: 12px; font-size: 0.84rem; font-weight: 600; color: #8a6700; }
+.my-head .pick-team { width: 104px; }
+.my-team .card.mine { background: none; } /* no need to highlight it here */
+a.who { color: inherit; text-decoration: none; }
+.section-title { padding: 14px 14px 10px; border: 0; font-size: 1.15rem; font-weight: 800; }
+.row.team { grid-template-columns: 1fr 44px 12px; min-height: 56px; font-size: 0.98rem; }
+.row.team .tm { gap: 13px; }
+.row .go { color: var(--blue); font-size: 1.3rem; line-height: 1; }
 .fav { color: #b98900; }
 
 /* ---------- Dates (Scores) ---------- */
@@ -137,14 +145,14 @@ span.arrow { color: var(--line); }
 .row.match .nm { font-weight: 500; }
 .row.match > span a { color: var(--blue); font-weight: 600; text-decoration: none; }
 .vs { display: none; color: var(--muted); }
-#team-schedule { scroll-margin-top: 8px; }
+#team-schedule, #team-stats { scroll-margin-top: 8px; }
 
 /* With room, the two teams sit side by side. */
 @media (min-width: 700px) {
   .row.match { grid-template-columns: 1fr 90px 80px; }
   .row.match .matchup { display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center; gap: 8px; }
   .vs { display: block; }
-  #team-schedule { scroll-margin-top: 64px; }
+  #team-schedule, #team-stats { scroll-margin-top: 64px; }
 }
 
 /* ---------- Team, game and player pages ---------- */
@@ -210,7 +218,7 @@ a.row { color: inherit; text-decoration: none; }
 .stat-picker::-webkit-scrollbar { display: none; }
 .stat-picker button { flex: none; padding: 8px 8px 11px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.86rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .stat-picker button[aria-pressed="true"] { color: var(--text); font-weight: 700; box-shadow: inset 0 -3px 0 var(--red); }
-.row.lead { grid-template-columns: 24px 1fr 28px 52px; }
+.row.lead { grid-template-columns: 24px 1fr 34px 52px; }
 .row .gp { text-align: center; color: var(--muted); }
 .row .val { text-align: right; }
 .row.lead:not(.head) .val { font-size: 1.1rem; font-weight: 700; }

@@ -1,4 +1,4 @@
-// app.js: draws every page: Home, Scores, Schedule, Standings, Stats, and one page per team, game and player.
+// app.js: draws every page: Home, Scores, Schedule, Standings, Stats, Teams, and one page per team, game and player.
 
 const CACHE_KEY = "shulleague-data";    // last downloaded sheet, so the app opens instantly
 const MY_TEAM_KEY = "shulleague-my-team"; // "my team", saved on this phone only
@@ -134,39 +134,111 @@ function gameCard(g) {
     </div>`;
 }
 
-// ---------- Home page: latest scores, next games, top of the standings, all teams ----------
+// ---------- "My team" ----------
+
+// Saves the team on this phone ("" clears it) and redraws the page.
+function setMyTeam(code) {
+  myTeam = code;
+  if (code) localStorage.setItem(MY_TEAM_KEY, code);
+  else localStorage.removeItem(MY_TEAM_KEY);
+  render();
+}
+
+// All teams by name, with my team first.
+function teamsMineFirst() {
+  return league.teams.slice().sort((a, b) =>
+    (b.code === myTeam) - (a.code === myTeam) || a.name.localeCompare(b.name));
+}
+
+// A menu of all teams. firstOptions is the HTML for the entries above the teams.
+function teamMenu(id, label, firstOptions) {
+  const teams = league.teams.slice().sort((a, b) => a.name.localeCompare(b.name));
+  return `<select id="${id}" class="pick-team" aria-label="${label}">
+    ${firstOptions}${teams.map(t => `<option value="${esc(t.code)}">${esc(t.name)}</option>`).join("")}
+  </select>`;
+}
+
+// ---------- Home page: leads with my team if one is picked, then the league ----------
 
 function renderHome() {
-  let html = "";
+  const mine = team(myTeam);
+  $("#app").innerHTML = (mine ? myTeamPanels(mine.code) : `
+    <section class="panel follow">
+      <div><h2>Follow your team</h2><p>Pick it once and this page will lead with it.</p></div>
+      ${teamMenu("home-team", "Pick your team", '<option value="">Pick a team</option>')}
+    </section>`) + leaguePanels(mine);
+
+  $("#home-team").addEventListener("change", e => {
+    setMyTeam(e.target.value === "none" ? "" : e.target.value);
+    window.scrollTo(0, 0);
+  });
+}
+
+// My team's place, next game, latest result and top scorers.
+function myTeamPanels(code) {
+  const games = league.games.filter(g => involves(g, code));
+  const next = games.find(isUpcoming);
+  const last = games.filter(g => g.played).pop();
+  const place = calculateStandings(league.teams, league.games).find(r => r.code === code);
+  const top = calculatePlayers(league.stats).filter(p => p.team === code && p.pts > 0)
+    .sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name)).slice(0, 3);
+  const teamPage = "#team/" + encodeURIComponent(code);
+
+  return `<div class="my-team">
+    <section class="panel page-top">
+      <div class="my-head"><span>★ My team</span>
+        ${teamMenu("home-team", "Change my team", '<option value="">Change</option><option value="none">No team (whole league)</option>')}</div>
+      <a class="who" href="${teamPage}">${badge(code, "lg")}<div>
+        <h2>${esc(teamName(code))}</h2>
+        <p>${place.gp ? `${record(code)} · #${place.seed} in the standings` : "No games played yet"}</p>
+      </div></a>
+    </section>
+    ${next ? panel(`Next game ${tonightTag(next) || `<small>${esc(niceDate(next.date))}</small>`}`, gameCard(next),
+      { href: teamPage + "/schedule", text: "Team schedule" }) : ""}
+    ${last ? panel(`Latest result <small>${esc(niceDate(last.date))}</small>`, gameCard(last),
+      { href: teamPage, text: "Team scores" }) : ""}
+    ${top.length ? panel("Top scorers", `<div class="row lead head"><span></span><span>Player</span><span class="gp">PPG</span><span class="val">Points</span></div>
+      ${top.map((p, i) => `<a class="row lead" href="${playerHref(p)}">
+        <span class="rk">${i + 1}</span><span class="nm">${esc(p.label)}</span><span class="gp">${p.avg.toFixed(1)}</span><span class="val">${p.pts}</span></a>`).join("")}`,
+      { href: teamPage + "/stats", text: "Team stats" }) : ""}</div>`;
+}
+
+// Latest scores, next games and the top of the standings. Shorter rows when my team leads the page.
+function leaguePanels(mine) {
+  let html = mine ? '<h2 class="section-title">Around the league</h2>' : "";
+  const list = games => games.map(mine ? scheduleRow : gameCard).join("");
 
   const played = league.games.filter(g => g.played);
   if (played.length) {
     const latest = played.map(g => g.dateText).sort().pop();
     html += panel(`Latest scores <small>${esc(niceDate(parseDate(latest)))}</small>`,
-      played.filter(g => g.dateText === latest).map(gameCard).join(""), { href: "#scores", text: "All scores" });
+      list(played.filter(g => g.dateText === latest)), { href: "#scores", text: "All scores" });
   }
 
   const next = league.games.find(isUpcoming);
   if (next) {
     html += panel(`Next games ${tonightTag(next) || `<small>${esc(niceDate(next.date))}</small>`}`,
-      league.games.filter(g => isUpcoming(g) && g.dateText === next.dateText).map(gameCard).join(""),
+      list(league.games.filter(g => isUpcoming(g) && g.dateText === next.dateText)),
       { href: "#schedule", text: "Full schedule" });
   }
 
-  const top = calculateStandings(league.teams, league.games).slice(0, 4);
-  html += panel("Standings", top.map(r => teamLink(r.code, "row pick" + (r.code === myTeam ? " mine" : ""), `
+  // The top 4, plus my team if it's lower down.
+  const top = calculateStandings(league.teams, league.games).filter(r => r.seed <= 4 || r.code === myTeam);
+  return html + panel("Standings", top.map(r => teamLink(r.code, "row pick" + (r.code === myTeam ? " mine" : ""), `
       <span class="rk">${r.seed}</span>
       <span class="tm">${badge(r.code, "sm")}<span class="nm">${esc(r.name)}</span></span>
       <span class="wl">${record(r.code)}</span>`)).join(""),
     { href: "#standings", text: "Full standings" });
+}
 
-  // My team first, then the rest by name.
-  const teams = league.teams.slice().sort((a, b) =>
-    (b.code === myTeam) - (a.code === myTeam) || a.name.localeCompare(b.name));
-  html += panel("Teams", `<div class="team-grid">${teams.map(t => teamLink(t.code, t.code === myTeam ? "mine" : "",
-    `${badge(t.code)}<span>${esc(t.name)}${t.code === myTeam ? ' <span class="fav">★</span>' : ""}</span>`)).join("")}</div>`);
+// ---------- Teams page: every team, my team first ----------
 
-  $("#app").innerHTML = html;
+function renderTeams() {
+  $("#app").innerHTML = `<section class="panel"><h2 class="title">Teams</h2>
+    ${teamsMineFirst().map(t => teamLink(t.code, "row team" + (t.code === myTeam ? " mine" : ""), `
+      <span class="tm">${badge(t.code)}<span class="nm">${esc(t.name)}${t.code === myTeam ? ' <span class="fav">★</span>' : ""}</span></span>
+      <span class="wl">${record(t.code)}</span><span class="go" aria-hidden="true">›</span>`)).join("")}</section>
+    <p class="legend">Tap a team for its scores, schedule and player stats.</p>`;
 }
 
 // ---------- Date strip: every game night of the season (Scores and Schedule) ----------
@@ -220,6 +292,16 @@ function renderScores(dateText) {
   centerDateStrip();
 }
 
+// One row of the schedule table: both teams, then the time (or result) and court.
+function scheduleRow(g, i) {
+  const side = code => teamLink(code, "tm", `${badge(code, "sm")}<span class="nm">${esc(teamName(code))}</span>`);
+  const time = g.played ? `<a href="#game/${encodeURIComponent(g.id)}">${g.score1}-${g.score2}</a>`
+    : g.date < today() ? "No score yet" : esc(g.time);
+  return `<div class="row match${i % 2 ? " shade" : ""}${myTeam && involves(g, myTeam) ? " mine" : ""}">
+    <div class="matchup">${side(g.team1)}<span class="vs">vs</span>${side(g.team2)}</div>
+    <span>${time}</span><span>${esc(g.court)}</span></div>`;
+}
+
 // ---------- Schedule page: a table of games from the picked date on ----------
 
 function renderSchedule(dateText) {
@@ -232,29 +314,17 @@ function renderSchedule(dateText) {
   const next = league.games.filter(isUpcoming).map(g => g.dateText).sort()[0];
   const picked = dates.includes(dateText) ? dateText : next || dates[dates.length - 1];
 
-  const row = (g, i) => {
-    const side = code => teamLink(code, "tm", `${badge(code, "sm")}<span class="nm">${esc(teamName(code))}</span>`);
-    const time = g.played ? `<a href="#game/${encodeURIComponent(g.id)}">${g.score1}-${g.score2}</a>`
-      : g.date < today() ? "No score yet" : esc(g.time);
-    return `<div class="row match${i % 2 ? " shade" : ""}${myTeam && involves(g, myTeam) ? " mine" : ""}">
-      <div class="matchup">${side(g.team1)}<span class="vs">vs</span>${side(g.team2)}</div>
-      <span>${time}</span><span>${esc(g.court)}</span></div>`;
-  };
   const days = dates.filter(d => d >= picked).map(d => {
     const games = league.games.filter(g => g.dateText === d);
     return `<h2 class="day-title">${esc(gameDayHeading(games[0]))}${tonightTag(games[0])}</h2>
       <div class="row match head"><span>Matchup</span><span>${games.every(g => g.played) ? "Result" : "Time"}</span><span>Court</span></div>
-      ${games.map(row).join("")}`;
+      ${games.map(scheduleRow).join("")}`;
   });
-  const teams = league.teams.slice().sort((a, b) => a.name.localeCompare(b.name));
 
   $("#app").innerHTML = `
     <section class="panel">
       <h2 class="title">Schedule
-        <select id="team-schedules" class="pick-team" aria-label="Team schedules">
-          <option value="">Team schedules</option>
-          ${teams.map(t => `<option value="${esc(t.code)}">${esc(t.name)}</option>`).join("")}
-        </select>
+        ${teamMenu("team-schedules", "Team schedules", '<option value="">Team schedules</option>')}
       </h2>
       ${dateStrip("schedule", picked)}
       ${days.join("")}
@@ -303,7 +373,7 @@ function renderTeam(code) {
 
   $("#app").innerHTML = `
     <section class="panel page-top">
-      <a class="back" href="#home">‹ Home</a>
+      <a class="back" href="#teams">‹ All teams</a>
       <div class="who">${badge(code, "lg")}<div>
         <h2>${esc(teamName(code))}</h2>
         <p>${place.gp ? `${record(code)} · #${place.seed} in the standings` : "No games played yet"}</p>
@@ -317,17 +387,12 @@ function renderTeam(code) {
     ${panel("Schedule", upcoming.map(g => teamLink(opponent(g), "row game", gameRow(g, `${esc(g.time)}<small>${esc(g.court)}</small>`))).join("") || '<p class="muted center">No upcoming games.</p>', null, "team-schedule")}
     ${panel("Player stats", players.length ? `<table class="players">
       <thead><tr><th scope="col">Player</th><th scope="col">GP</th><th scope="col">PTS</th><th scope="col">PPG</th><th scope="col">3PT</th><th scope="col">FT</th><th scope="col">PF</th></tr></thead>
-      <tbody>${players.map(p => `<tr><th scope="row"><a href="${playerHref(p)}">${esc(p.name)}</a></th><td>${p.gp}</td><td><b>${p.pts}</b></td><td>${p.avg.toFixed(1)}</td><td>${p.threes}</td><td>${p.ft}</td><td>${p.fouls}</td></tr>`).join("")}</tbody>
-    </table>` : '<p class="muted center">No player stats yet.</p>')}
+      <tbody>${players.map(p => `<tr><th scope="row"><a href="${playerHref(p)}">${esc(p.label)}</a></th><td>${p.gp}</td><td><b>${p.pts}</b></td><td>${p.avg.toFixed(1)}</td><td>${p.threes}</td><td>${p.ft}</td><td>${p.fouls}</td></tr>`).join("")}</tbody>
+    </table>` : '<p class="muted center">No player stats yet.</p>', null, "team-stats")}
     <p class="legend">GP = games played, PTS = total points, PPG = points per game, 3PT = 3-pointers made,
       FT = free throws made, PF = fouls. ${STATS_NOTE}</p>`;
 
-  $("#my-team-btn").addEventListener("click", () => {
-    myTeam = isMine ? "" : code;  // tap again to clear
-    if (myTeam) localStorage.setItem(MY_TEAM_KEY, myTeam);
-    else localStorage.removeItem(MY_TEAM_KEY);
-    render();
-  });
+  $("#my-team-btn").addEventListener("click", () => setMyTeam(isMine ? "" : code)); // tap again to clear
 }
 
 // ---------- One game's page: the final score and who scored ----------
@@ -341,7 +406,7 @@ function renderGame(g) {
       .sort((a, b) => b.x.pts - a.x.pts || a.p.name.localeCompare(b.p.name));
     return panel(esc(teamName(code)), lines.length ? `<table class="players">
       <thead><tr><th scope="col">Player</th><th scope="col">PTS</th><th scope="col">3PT</th><th scope="col">FT</th><th scope="col">PF</th></tr></thead>
-      <tbody>${lines.map(({ p, x }) => `<tr><th scope="row"><a href="${playerHref(p)}">${esc(p.name)}</a></th><td><b>${x.pts}</b></td><td>${x.threes}</td><td>${x.ft}</td><td>${x.fouls}</td></tr>`).join("")}</tbody>
+      <tbody>${lines.map(({ p, x }) => `<tr><th scope="row"><a href="${playerHref(p)}">${esc(p.label)}</a></th><td><b>${x.pts}</b></td><td>${x.threes}</td><td>${x.ft}</td><td>${x.fouls}</td></tr>`).join("")}</tbody>
     </table>` : '<p class="muted center">No player stats for this game yet.</p>');
   };
   const side = (code, score, other) => teamLink(code, "side" + (score > other ? " won" : ""),
@@ -372,7 +437,7 @@ function renderPlayer(p) {
   $("#app").innerHTML = `
     <section class="panel page-top">
       <a class="back" href="#team/${encodeURIComponent(p.team)}">‹ ${esc(teamName(p.team))}</a>
-      <div class="who">${badge(p.team, "lg")}<div><h2>${esc(p.name)}</h2><p>${esc(teamName(p.team))}</p></div></div>
+      <div class="who">${badge(p.team, "lg")}<div><h2>${esc(p.label)}</h2><p>${esc(teamName(p.team))}</p></div></div>
     </section>
     ${panel("Season totals", `<div class="tiles">${tile(p.pts, "Points")}${tile(p.avg.toFixed(1), "Per game")}${tile(p.gp, "Games")}${tile(p.threes, "3-pointers")}${tile(p.ft, "Free throws")}${tile(p.fouls, "Fouls")}</div>`)}
     ${panel("Game by game", `<table class="players">
@@ -442,7 +507,7 @@ function renderStats() {
       <div class="row lead head"><span>#</span><span>Player</span><span class="gp">GP</span><span class="val">${stat.id === "avg" ? "PPG" : "Total"}</span></div>
       ${list.map(p => `<a class="row lead${p.team === myTeam ? " mine" : ""}" href="${playerHref(p)}">
         <span class="rk">${p.rank}</span>
-        <span class="tm">${badge(p.team, "sm")}<div><div class="nm">${esc(p.name)}</div><div class="sub">${esc(teamName(p.team))}</div></div></span>
+        <span class="tm">${badge(p.team, "sm")}<div><div class="nm">${esc(p.label)}</div><div class="sub">${esc(teamName(p.team))}</div></div></span>
         <span class="gp">${p.gp}</span>
         <span class="val">${p.value}</span></a>`).join("")}
     </section>`;
@@ -478,10 +543,10 @@ function countUp() {
 // ---------- Page switching ----------
 
 // The part of the address after "#" says what to show, e.g. "scores", "scores/2026-12-20", "team/CSH", "game/G24".
-// "team/CSH/schedule" opens the team page at its schedule.
-const PAGES = ["home", "scores", "schedule", "standings", "stats"];
+// "team/CSH/schedule" and "team/CSH/stats" open the team page at that section.
+const PAGES = ["home", "scores", "schedule", "standings", "stats", "teams"];
 const OLD_NAMES = { results: "scores", leaders: "stats" }; // links shared before the pages were renamed
-const TAB_FOR = { game: "scores", player: "stats" };       // tab that stays lit on the deeper pages
+const TAB_FOR = { game: "scores", player: "stats", team: "teams" }; // tab that stays lit on the deeper pages
 
 function render() {
   if (!league) return;
@@ -507,6 +572,7 @@ function render() {
   else if (page === "schedule") renderSchedule(detail);
   else if (page === "standings") renderStandings();
   else if (page === "stats") renderStats();
+  else if (page === "teams") renderTeams();
   else if (page === "team") renderTeam(detail);
   else if (page === "game") renderGame(game);
   else renderPlayer(player);
@@ -527,11 +593,11 @@ document.addEventListener("click", e => {
 window.addEventListener("hashchange", () => {
   shownHash = location.hash;
   const spot = linkTapped ? 0 : scrollSpots[shownHash] || 0;
-  const teamSchedule = linkTapped && /^#team\/.*\/schedule$/.test(shownHash);
+  const section = linkTapped && shownHash.match(/^#team\/.*\/(schedule|stats)$/);
   linkTapped = false;
   render();
   window.scrollTo(0, spot);
-  if (teamSchedule && $("#team-schedule")) $("#team-schedule").scrollIntoView();
+  if (section && $("#team-" + section[1])) $("#team-" + section[1]).scrollIntoView();
 });
 
 // ---------- Start up ----------
