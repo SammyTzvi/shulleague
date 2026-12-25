@@ -38,8 +38,10 @@ main { padding: 8px; }
 .top { background: var(--bar); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
 .top-inner { display: flex; justify-content: space-between; align-items: center; }
 .top a { color: inherit; text-decoration: none; }
-.top h1 { margin: 0; font-size: 1.4rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
-.season { margin: 3px 0 0; font-size: 0.78rem; color: #c5c6c8; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.top h1 { margin: 0; line-height: 0; }
+.top h1 img { width: auto; height: 48px; }
+.season { margin: 0; font-size: 0.78rem; color: #c5c6c8; }
 .home-link { display: grid; justify-items: center; gap: 3px; padding: 4px; font-size: 0.72rem; font-weight: 500; }
 
 /* ---------- Main menu ---------- */

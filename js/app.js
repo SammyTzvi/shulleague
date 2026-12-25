@@ -604,7 +604,7 @@ window.addEventListener("hashchange", () => {
 
 function useRows(rows) {
   league = buildLeague(rows.teams, rows.schedule, rows.settings, rows.stats);
-  $("#league-name").textContent = league.settings.LeagueName || "ShulLeague";
+  $("#league-logo").alt = league.settings.LeagueName || "Kiddush Cup"; // read aloud by screen readers
   $("#season").textContent = league.settings.Season ? "Season " + league.settings.Season : "";
   render();
 }
