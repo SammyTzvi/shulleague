@@ -1,6 +1,7 @@
 // leaders.js: adds up the Stats tab into season totals for each player.
 
-// One entry per player: {name, team, gp, pts, threes, ft, fouls, avg}.
+// One entry per player: {key, name, team, gp, pts, threes, ft, fouls, avg, log}.
+// log has one line per game: {date, pts, threes, ft, fouls}.
 // A player is the same FirstName + LastName on the same team.
 function calculatePlayers(statRows) {
   const players = new Map();
@@ -9,15 +10,17 @@ function calculatePlayers(statRows) {
     if (!r.Team || !(r.LastName || r.FirstName)) return;
     const key = [r.Team, r.FirstName, r.LastName].join("|").toLowerCase();
     if (!players.has(key)) {
-      players.set(key, { first: r.FirstName || "", last: r.LastName || r.FirstName, team: r.Team,
-                         games: new Set(), pts: 0, threes: 0, ft: 0, fouls: 0 });
+      players.set(key, { key, first: r.FirstName || "", last: r.LastName || r.FirstName, team: r.Team,
+                         games: new Set(), pts: 0, threes: 0, ft: 0, fouls: 0, log: [] });
     }
     const p = players.get(key);
     p.games.add(r.Date + "|" + r.GameID);
-    p.pts += num(r.Points);
-    p.threes += num(r.ThreesMade);
-    p.ft += num(r.FreeThrowsMade);
-    p.fouls += num(r.Fouls);
+    const line = { date: r.Date, pts: num(r.Points), threes: num(r.ThreesMade), ft: num(r.FreeThrowsMade), fouls: num(r.Fouls) };
+    p.log.push(line);
+    p.pts += line.pts;
+    p.threes += line.threes;
+    p.ft += line.ft;
+    p.fouls += line.fouls;
   });
 
   const list = [...players.values()];
@@ -28,7 +31,7 @@ function calculatePlayers(statRows) {
     const shared = sameLast[p.last.toLowerCase()] > 1;
     const name = !shared ? p.last : p.first && p.first !== p.last ? `${p.first} ${p.last}` : `${p.last} (${p.team})`;
     const gp = p.games.size;
-    return { name, team: p.team, gp, pts: p.pts, threes: p.threes, ft: p.ft, fouls: p.fouls, avg: p.pts / gp };
+    return { key: p.key, log: p.log, name, team: p.team, gp, pts: p.pts, threes: p.threes, ft: p.ft, fouls: p.fouls, avg: p.pts / gp };
   });
 }
 
