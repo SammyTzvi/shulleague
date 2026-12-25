@@ -19,7 +19,7 @@ The jersey number shown is the one a player wore most often, or the latest one i
 `Q1` to `OT` can stay empty, because the scorebook doesn't record quarters reliably.
 
 Other edits work the same way: change a time or court on the Schedule tab, a team name on the Teams tab,
-or the league name or season on the Settings tab.
+or the season on the Settings tab. (The league name at the top is the logo, a picture in `logos/`.)
 
 Rules for the sheet:
 
@@ -34,7 +34,7 @@ Rules for the sheet:
 
 | Page | What it shows |
 | --- | --- |
-| Home (tap the league name) | Latest scores, next games and the top 4 in the standings. If you pick a team, it leads with that team: next game, latest result and top scorers |
+| Home (tap the logo) | Latest scores, next games and the top 4 in the standings. If you pick a team, it leads with that team: next game, latest result and top scorers |
 | Scores | Pick any date of the season to see that night's games. Opens on tonight's games, or the latest scores |
 | Schedule | A table of games from the picked date on. Opens on the next game night. The menu jumps to one team's schedule |
 | Standings | The table, worked out from the scores |
@@ -53,7 +53,7 @@ Each page has its own link to share, e.g. `#scores/2026-12-20` or `#team/CSH` at
 | `index.html` | The page itself: header and main menu |
 | `style.css` | Colors and layout (phone first) |
 | `config.js` | The published CSV links for each sheet tab, and the list of team logos |
-| `logos/` | One logo per shul. `config.js` says which team uses which file |
+| `logos/` | One logo per shul (`config.js` says which team uses which file), the Kiddush Cup logo (`kiddush-cup.svg`) and the cup icon (`icon.svg`, `icon-180.png`) |
 | `js/data.js` | Downloads the tabs and turns CSV text into lists |
 | `js/standings.js` | Calculates the standings and applies the tie-breakers |
 | `js/leaders.js` | Adds up the Stats tab into season totals per player |

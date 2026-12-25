@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2b2c2d">
   <title>ShulLeague</title>
+  <!-- The cup icon: browser tabs, and phones when someone adds the site to their home screen. -->
+  <link rel="icon" href="logos/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="logos/icon-180.png">
   <!-- Font from Google Fonts (free): Libre Franklin. If it can't load, the phone's own font is used. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header class="top">
     <div class="top-inner">
-      <a href="#home">
-        <h1 id="league-name">ShulLeague</h1>
+      <a href="#home" class="brand">
+        <h1><img id="league-logo" src="logos/kiddush-cup.svg" alt="Kiddush Cup" width="94" height="48"></h1>
         <p id="season" class="season"></p>
       </a>
       <a href="#home" class="home-link"><svg class="ico" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></svg>Home</a>
@@ -36,10 +39,10 @@
     <div class="loading"><div class="spinner"></div><p>Loading the latest scores…</p></div>
   </main>
 
-  <script src="config.js?v=11"></script>
-  <script src="js/data.js?v=11"></script>
-  <script src="js/standings.js?v=11"></script>
-  <script src="js/leaders.js?v=11"></script>
-  <script src="js/app.js?v=11"></script>
+  <script src="config.js?v=12"></script>
+  <script src="js/data.js?v=12"></script>
+  <script src="js/standings.js?v=12"></script>
+  <script src="js/leaders.js?v=12"></script>
+  <script src="js/app.js?v=12"></script>
 </body>
 </html>
