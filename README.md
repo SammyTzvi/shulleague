@@ -1,7 +1,7 @@
 # ShulLeague
 
 A free, phone-friendly web app for the Kiddush Cup synagogue basketball league.
-It shows the schedule, results, standings and player leaders, read straight from the league's Google Sheet.
+It shows scores, the schedule, standings, player stats and a page for every team, game and player, read straight from the league's Google Sheet.
 
 ## How to update the app's data
 
@@ -29,17 +29,32 @@ Rules for the sheet:
 - Never put phone numbers or emails in a published tab. (As a safety net the app also ignores any column
   whose heading mentions phone, email, cell, mobile or contact.)
 
+## Pages
+
+| Page | What it shows |
+| --- | --- |
+| Home (tap the league name) | Latest scores, next games, top 4 in the standings, every team |
+| Scores | Pick a date to see that night's games. Opens on the latest scores |
+| Schedule | Games still to come, by date |
+| Standings | The table, worked out from the scores |
+| Stats | League leaders in points, 3-pointers, free throws and fouls |
+| Team page (tap a team's name) | Its scores, schedule and player stats |
+| Game page (tap a score) | The final score and what each player scored |
+| Player page (tap a player) | Season totals and each game |
+
+Each page has its own link to share, e.g. `#scores/2026-12-20` or `#team/CSH` at the end of the site's address.
+
 ## What's in this folder
 
 | File | What it does |
 | --- | --- |
-| `index.html` | The page itself: header, team picker, tab bar |
+| `index.html` | The page itself: header and main menu |
 | `style.css` | Colors and layout (phone first) |
 | `config.js` | The published CSV links for each sheet tab |
 | `js/data.js` | Downloads the tabs and turns CSV text into lists |
 | `js/standings.js` | Calculates the standings and applies the tie-breakers |
 | `js/leaders.js` | Adds up the Stats tab into season totals per player |
-| `js/app.js` | Draws the Schedule, Results, Standings and Leaders pages |
+| `js/app.js` | Draws every page: Home, the four tabs, and the team, game and player pages |
 
 ## Standings rules
 
