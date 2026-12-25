@@ -15,6 +15,7 @@ You never touch the code to update scores. Edit the Google Sheet:
 Player stats go on the **Stats** tab, one row per player per game: game ID, date, team code, jersey, last name,
 fouls, 3-pointers made, total points, 2-pointers made and free throws made. Fill in `FirstName` only when two
 players in the league share a last name. Spell a name the same way every time, or the app counts it as two players.
+The jersey number shown is the one a player wore most often, or the latest one if it's a tie.
 `Q1` to `OT` can stay empty, because the scorebook doesn't record quarters reliably.
 
 Other edits work the same way: change a time or court on the Schedule tab, a team name on the Teams tab,
@@ -33,11 +34,12 @@ Rules for the sheet:
 
 | Page | What it shows |
 | --- | --- |
-| Home (tap the league name) | Latest scores, next games, top 4 in the standings, every team |
+| Home (tap the league name) | Latest scores, next games and the top 4 in the standings. If you pick a team, it leads with that team: next game, latest result and top scorers |
 | Scores | Pick any date of the season to see that night's games. Opens on tonight's games, or the latest scores |
 | Schedule | A table of games from the picked date on. Opens on the next game night. The menu jumps to one team's schedule |
 | Standings | The table, worked out from the scores |
 | Stats | League leaders in points, 3-pointers, free throws and fouls |
+| Teams | Every team. Tap one for its page |
 | Team page (tap a team's name) | Its scores, schedule and player stats |
 | Game page (tap a score) | The final score and what each player scored |
 | Player page (tap a player) | Season totals and each game |
@@ -55,7 +57,7 @@ Each page has its own link to share, e.g. `#scores/2026-12-20` or `#team/CSH` at
 | `js/data.js` | Downloads the tabs and turns CSV text into lists |
 | `js/standings.js` | Calculates the standings and applies the tie-breakers |
 | `js/leaders.js` | Adds up the Stats tab into season totals per player |
-| `js/app.js` | Draws every page: Home, the four tabs, and the team, game and player pages |
+| `js/app.js` | Draws every page: Home, the five tabs, and the team, game and player pages |
 
 ## Standings rules
 
