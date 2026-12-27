@@ -451,10 +451,7 @@ function renderPlayer(p) {
 
 function renderStandings() {
   const rows = calculateStandings(league.teams, league.games);
-  const tag = note =>
-    note.includes("head-to-head") ? '<span class="tag">H2H</span>' :
-    note.includes("points against") ? '<span class="tag">PA</span>' :
-    note.includes("Still tied") ? '<span class="tag">TIED</span>' : "";
+  const tag = note => note.includes("Still tied") ? '<span class="tag">TIED</span>' : "";
 
   let html = `<section class="panel"><h2 class="title">Standings</h2>
       <div class="row stand head"><span>#</span><span>Team</span><span style="text-align:center">W-L</span><span style="text-align:right">Pct</span><span style="text-align:right">PF</span><span style="text-align:right">PA</span></div>`;
@@ -474,8 +471,8 @@ function renderStandings() {
   html += `</section>
     <p class="legend">Tap a team for its page. Ranked by winning percentage (ties count as half a win). Dots show each team's last 5 games
     (green = win, red = loss). PF = points for (scored), PA = points against (allowed).
-    Teams with the same record are ranked by head-to-head, then by fewest points against.
-    The tag under a team shows which one decided it: H2H or PA (TIED = nothing separates them yet).</p>`;
+    Teams with the same percentage are ranked by fewest points against (TIED = nothing separates them yet).
+    Head-to-head is only used at playoff time.</p>`;
   $("#app").innerHTML = html;
 }
 
