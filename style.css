@@ -201,9 +201,7 @@ a.row { color: inherit; text-decoration: none; }
 .row .form i.L { background: var(--loss); }
 .row .wl { font-weight: 700; text-align: center; }
 .row.head .wl, .row.head .val { font-weight: 600; }
-.row .pct, .row .diff { text-align: right; color: var(--muted); }
-.row .diff.up { color: var(--win); }
-.row .diff.down { color: var(--loss); }
+.row .pct, .row .pa { text-align: right; color: var(--muted); }
 .cutline { padding: 6px 14px; font-size: 0.74rem; font-weight: 600; color: var(--muted); background: #f5f6f7; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .tag { margin-left: 4px; padding: 1px 4px; border: 1px solid var(--line); border-radius: 3px; font-size: 0.6rem; font-weight: 600; color: var(--muted); }
 
