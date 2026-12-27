@@ -62,10 +62,10 @@ Each page has its own link to share, e.g. `#scores/2026-12-20` or `#team/CSH` at
 ## Standings rules
 
 1. Winning percentage (a tie counts as half a win).
-2. Tied teams: record in games between the tied teams (head-to-head for two, record against the group for more).
-   Only used once every tied team has played at least one of the others.
-3. Still tied: fewest points against.
-4. If a rule splits a tie into smaller ties, the rules start again for each smaller group.
+2. Tied teams: fewest points against.
+
+Head-to-head is only used at playoff time. `calculateStandings(teams, games, { headToHead: true })` puts
+the tied teams' record against each other ahead of points against, for playoff seeding.
 
 ## Hosting
 

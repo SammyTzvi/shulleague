@@ -1,16 +1,17 @@
 // standings.js: works out the standings from the regular-season scores.
 //
-// The league's rules, in order:
+// The league's rules during the regular season, in order:
 //   1. Best winning percentage (a tie counts as half a win).
-//   2. If teams are tied: their record in games against each other
-//      (head-to-head for two teams, or record against the tied group for three or more).
-//   3. Still tied: fewest points against.
-//   4. Still tied (rare): alphabetical by team code, marked with a note.
-// Whenever a rule splits a big tie into smaller ties, the rules start again from
-// step 2 for each smaller group. Step 2 is only used when every tied team has
-// played at least one game against the others in the group, otherwise it skips to step 3.
+//   2. If teams are tied: fewest points against.
+//   3. Still tied (rare): alphabetical by team code, marked with a note.
+//
+// The commissioner only uses head-to-head at playoff time. For playoff seeding, call
+// calculateStandings(teams, games, { headToHead: true }), which adds a step before points against:
+// the tied teams' record in games against each other. Whenever it splits a big tie into smaller
+// ties, the rules start again for each smaller group. It is only used when every tied team has
+// played at least one game against the others in the group, otherwise it is skipped.
 
-function calculateStandings(teams, games) {
+function calculateStandings(teams, games, { headToHead = false } = {}) {
   const results = games.filter(g => g.played && g.stage === "Regular season");
 
   // 1. Add up each team's record.
@@ -33,7 +34,7 @@ function calculateStandings(teams, games) {
 
   // 2. Sort: group by winning percentage, then break ties within each group.
   const ordered = [];
-  splitBy(rows, r => r.pct, true).forEach(group => ordered.push(...breakTie(group, results)));
+  splitBy(rows, r => r.pct, true).forEach(group => ordered.push(...breakTie(group, results, headToHead)));
   ordered.forEach((r, i) => { r.seed = i + 1; });
   return ordered;
 }
@@ -44,11 +45,11 @@ function pct(w, t, gp) {
 }
 
 // Puts tied teams in order using the tie-breakers.
-function breakTie(group, results) {
+function breakTie(group, results, headToHead) {
   if (group.length === 1) return group;
   const codes = new Set(group.map(r => r.code));
 
-  // Tie-breaker 1: record in games between the tied teams.
+  // Playoff seeding only: record in games between the tied teams.
   const h2h = {};
   group.forEach(r => { h2h[r.code] = { w: 0, t: 0, gp: 0 }; });
   results.forEach(g => {
@@ -59,19 +60,19 @@ function breakTie(group, results) {
     else { h2h[g.team1].t++; h2h[g.team2].t++; }
   });
   const everyonePlayed = group.every(r => h2h[r.code].gp > 0);
-  if (everyonePlayed) {
+  if (headToHead && everyonePlayed) {
     const parts = splitBy(group, r => pct(h2h[r.code].w, h2h[r.code].t, h2h[r.code].gp), true);
     if (parts.length > 1) {
       group.forEach(r => { r.note = "Tie-breaker: head-to-head"; });
-      return parts.flatMap(p => breakTie(p, results));
+      return parts.flatMap(p => breakTie(p, results, headToHead));
     }
   }
 
-  // Tie-breaker 2: fewest points against.
+  // Fewest points against.
   const parts = splitBy(group, r => r.pa, false);
   if (parts.length > 1) {
     group.forEach(r => { r.note = "Tie-breaker: points against"; });
-    return parts.flatMap(p => breakTie(p, results));
+    return parts.flatMap(p => breakTie(p, results, headToHead));
   }
 
   // Nothing separates them.
