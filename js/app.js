@@ -457,9 +457,8 @@ function renderStandings() {
     note.includes("Still tied") ? '<span class="tag">TIED</span>' : "";
 
   let html = `<section class="panel"><h2 class="title">Standings</h2>
-      <div class="row head"><span>#</span><span>Team</span><span style="text-align:center">W-L</span><span style="text-align:right">Pct</span><span style="text-align:right">+/-</span></div>`;
+      <div class="row head"><span>#</span><span>Team</span><span style="text-align:center">W-L</span><span style="text-align:right">Pct</span><span style="text-align:right">PA</span></div>`;
   rows.forEach((r, i) => {
-    const diff = r.pf - r.pa;
     if (i === 4) html += `<div class="cutline">Top 4 get a first-round bye</div>`;
     html += teamLink(r.code, "row" + (r.code === myTeam ? " mine" : ""), `
       <span class="rk">${r.seed}</span>
@@ -469,13 +468,13 @@ function renderStandings() {
       </div></span>
       <span class="wl">${r.t ? `${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}`}</span>
       <span class="pct">${r.gp ? r.pct.toFixed(3).replace(/^0/, "") : "–"}</span>
-      <span class="diff ${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${r.gp ? (diff > 0 ? "+" : "") + diff : "–"}</span>`);
+      <span class="pa">${r.gp ? r.pa : "–"}</span>`);
   });
   html += `</section>
     <p class="legend">Tap a team for its page. Ranked by winning percentage (ties count as half a win). Dots show each team's last 5 games
-    (green = win, red = loss). +/- is points scored minus points allowed.
-    When teams are level: H2H = decided by games between the tied teams, PA = decided by fewest points against,
-    TIED = nothing separates them yet.</p>`;
+    (green = win, red = loss). PA = points allowed this season (fewer is better).
+    Teams with the same record are ranked by head-to-head, then by fewest points allowed.
+    The tag under a team shows which one decided it: H2H or PA (TIED = nothing separates them yet).</p>`;
   $("#app").innerHTML = html;
 }
 
